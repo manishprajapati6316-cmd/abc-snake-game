@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABC Snake Challenge</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial;text-align:center;padding:15px}
+.game{max-width:550px;margin:auto;background:#1e293b;padding:16px;border-radius:18px}
+h1{color:#4ade80;font-size:27px}
+.stats{display:flex;justify-content:space-around;gap:8px;margin:15px 0}
+.stat{background:#334155;padding:10px;border-radius:10px;flex:1}
+.stat b{display:block;color:#4ade80;font-size:23px}
+#next{display:flex;justify-content:center;gap:12px;margin:15px}
+.foodbox{background:#334155;border:2px solid #64748b;border-radius:10px;padding:10px 18px;font-size:25px;font-weight:bold}
+.foodbox.active{background:#166534;border-color:#4ade80}
+#board{width:min(100%,440px);aspect-ratio:1;margin:15px auto;background:#0f172a;border:3px solid #4ade80;border-radius:8px;display:grid;grid-template-columns:repeat(18,1fr);grid-template-rows:repeat(18,1fr);overflow:hidden;touch-action:none}
+.cell{display:flex;align-items:center;justify-content:center;min-width:0;font-size:clamp(7px,2.5vw,14px);font-weight:bold}
+.snake{background:#4ade80;color:#064e3b;border:1px solid #15803d;border-radius:4px}
+.head{background:#facc15;color:#422006;border-radius:5px}
+.food{background:#ef4444;color:white;border-radius:50%;margin:1px}
+button{border:0;border-radius:9px;padding:12px 18px;margin:5px;font-size:16px;font-weight:bold;cursor:pointer}
+#start{background:#22c55e;color:#052e16}
+#restart{background:#f59e0b;color:#422006}
+#message{background:#334155;padding:12px;border-radius:10px;color:#4ade80;margin:12px 0}
+.controls{display:grid;grid-template-columns:repeat(3,65px);justify-content:center;gap:7px;margin:15px}
+.controls button{background:#475569;color:white;font-size:22px;margin:0}
+.empty{visibility:hidden}
+small{color:#cbd5e1}
+</style>
+</head>
+<body>
+<div class="game">
+<h1>🐍 ABC SNAKE CHALLENGE</h1>
+<p>Eat the Alphabet in Correct Order!</p>
+
+<div class="stats">
+<div class="stat">SCORE<b id="score">0</b></div>
+<div class="stat">LEVEL<b id="level">1</b></div>
+<div class="stat">BEST<b id="best">0</b></div>
+</div>
+
+<h3>🎯 NEXT LETTER</h3>
+<div id="next"></div>
+
+<div id="board"></div>
+<div id="message">START दबाकर खेल शुरू करें!</div>
+
+<button id="start">▶ START GAME</button>
+<button id="restart">↻ RESTART</button>
+
+<div class="controls">
+<button class="empty">.</button>
+<button data-dir="up">⬆️</button>
+<button class="empty">.</button>
+<button data-dir="left">⬅️</button>
+<button data-dir="down">⬇️</button>
+<button data-dir="right">➡️</button>
+</div>
+<small>Computer: Arrow Keys | Mobile: Buttons या Swipe</small>
+</div>
+
+<script>
+(()=>{
+const N=18, letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const board=document.getElementById("board");
+const nextBox=document.getElementById("next");
+const message=document.getElementById("message");
+const scoreBox=document.getElementById("score");
+const levelBox=document.getElementById("level");
+const bestBox=document.getElementById("best");
+
+let snake,bodyLetters,foods,step,score,running,ended,timer;
+let best=0;
+try{best=+(localStorage.getItem("abc-best")||0)}catch(e){}
+bestBox.textContent=best;
+
+function randomCell(){
+let p;
+do{
+p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)};
+}while(snake.some(s=>s.x===p.x&&s.y===p.y)||
+foods.some(f=>f.x===p.x&&f.y===p.y));
+return p;
+}
+
+function makeFoods(){
+foods=[];
+for(let i=step;i<Math.min(step+3,26);i++){
+foods.push({...randomCell(),letter:letters[i]});
+}
+}
+
+function info(){
+scoreBox.textContent=score;
+levelBox.textContent=Math.floor(score/5)+1;
+nextBox.innerHTML="";
+for(let i=step;i<Math.min(step+3,26);i++){
+let d=document.createElement("span");
+d.className="foodbox"+(i===step?" active":"");
+d.textContent=letters[i];
+nextBox.appendChild(d);
+}
+if(step===26)nextBox.textContent="🏆 COMPLETED";
+}
+
+function draw(){
+board.innerHTML="";
+let items={};
+
+snake.forEach((p,i)=>{
+let label=i===0?"🐍":bodyLetters[bodyLetters.length-i];
+items[p.x+","+p.y]={type:i===0?"head":"snake",label:label||""};
+});
+
+foods.forEach(f=>{
+items[f.x+","+f.y]={type:"food",label:f.letter};
+});
+
+for(let y=0;y<N;y++){
+for(let x=0;x<N;x++){
+let d=document.createElement("div");
+d.className="cell";
+let item=items[x+","+y];
+if(item){
+d.classList.add(item.type);
+d.textContent=item.label;
+}
+board.appendChild(d);
+}
+}
+}
+
+function reset(){
+clearInterval(timer);
+snake=[{x:8,y:9}];
+bodyLetters=[];
+foods=[];
+step=0;score=0;
+running=false;ended=false;
+direction="right";nextDirection="right";
+makeFoods();info();draw();
+message.textContent="START दबाकर खेल शुरू करें!";
+document.getElementById("start").textContent="▶ START GAME";
+}
+
+let direction="right",nextDirection="right";
+function finish(msg){
+clearInterval(timer);
+running=false;ended=true;
+message.textContent=msg+" SCORE: "+score;
+document.getElementById("start").textContent="▶ PLAY AGAIN";
+}
+
+function move(){
+if(!running)return;
+direction=nextDirection;
+let h={...snake[0]};
+if(direction==="up")h.y--;
+if(direction==="down")h.y++;
+if(direction==="left")h.x--;
+if(direction==="right")h.x++;
+
+if(h.x<0||h.x>=N||h.y<0||h.y>=N){
+finish("❌ दीवार से टकरा गए! GAME OVER");
+return;
+}
+
+let food=foods.find(f=>f.x===h.x&&f.y===h.y);
+if(food&&food.letter!==letters[step]){
+finish("❌ गलत अक्षर! सही अक्षर "+letters[step]+" था। GAME OVER");
+return;
+}
+
+let growing=!!food;
+let body=growing?snake:snake.slice(0,-1);
+if(body.some(p=>p.x===h.x&&p.y===h.y)){
+finish("❌ अपने शरीर से टकरा गए! GAME OVER");
+return;
+}
+
+snake.unshift(h);
+if(food){
+bodyLetters.push(food.letter);
+step++;score++;
+foods=foods.filter(f=>f!==food);
+if(score>best){
+best=score;bestBox.textContent=best;
+try{localStorage.setItem("abc-best",best)}catch(e){}
+}
+if(step===26){
+info();draw();
+finish("🏆 CONGRATULATIONS! A से Z पूरा!");
+return;
+}
+makeFoods();
+message.textContent="✅ सही! अब "+letters[step]+" खाना है।";
+info();
+}else{
+snake.pop();
+}
+draw();
+}
+
+function start(){
+if(running)return;
+if(ended)reset();
+running=true;
+message.textContent="🎮 सही क्रम में अक्षर खाओ!";
+document.getElementById("start").textContent="▶ PLAYING";
+clearInterval(timer);
+timer=setInterval(move,190);
+}
+
+function turn(d){
+if(!running)return;
+const opposite={up:"down",down:"up",left:"right",right:"left"};
+if(d!==opposite[direction])nextDirection=d;
+}
+
+document.addEventListener("keydown",e=>{
+let keys={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"};
+if(keys[e.key]){
+e.preventDefault();turn(keys[e.key]);
+}
+});
+
+document.querySelectorAll("[data-dir]").forEach(b=>{
+b.addEventListener("click",()=>turn(b.dataset.dir));
+});
+
+document.getElementById("start").addEventListener("click",start);
+document.getElementById("restart").addEventListener("click",reset);
+
+let touch=null;
+board.addEventListener("touchstart",e=>{
+touch={x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{passive:true});
+board.addEventListener("touchend",e=>{
+if(!touch)return;
+let dx=e.changedTouches[0].clientX-touch.x;
+let dy=e.changedTouches[0].clientY-touch.y;
+if(Math.max(Math.abs(dx),Math.abs(dy))>20){
+if(Math.abs(dx)>Math.abs(dy))turn(dx>0?"right":"left");
+else turn(dy>0?"down":"up");
+}
+touch=null;
+},{passive:true});
+
+reset();
+})();
+</script>
+</body>
+</html>
